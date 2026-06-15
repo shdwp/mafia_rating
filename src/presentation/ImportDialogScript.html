@@ -1,0 +1,227 @@
+<script>
+  const form = document.getElementById("import-form");
+  const wizard = document.getElementById("wizard");
+  const error = document.getElementById("error");
+  const button = document.getElementById("calculate-button");
+  const spreadsheetUrl = document.getElementById("spreadsheet-url");
+  const sourceSheetName = document.getElementById("source-sheet-name");
+  const gameNumber = document.getElementById("game-number");
+  const nicknameDuplicateTemplate = document.getElementById("nickname-duplicate-template");
+  const nicknameCandidateTemplate = document.getElementById("nickname-candidate-template");
+  const gameResultTemplate = document.getElementById("game-result-template");
+  const importResultTemplate = document.getElementById("import-result-template");
+  let currentRequest = null;
+
+  spreadsheetUrl.addEventListener("change", loadSourceSheets);
+  spreadsheetUrl.addEventListener("blur", loadSourceSheets);
+  sourceSheetName.addEventListener("change", applyGameNumberFromSourceSheet);
+
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+
+    if (!form.reportValidity()) {
+      return;
+    }
+
+    error.textContent = "";
+    button.disabled = true;
+
+    google.script.run
+      .withSuccessHandler(showWizard)
+      .withFailureHandler((failure) => {
+        error.textContent = failure.message || "Could not calculate import options.";
+        button.disabled = false;
+      })
+      .calculateMafiaRatingImport(getRequest());
+  });
+
+  function showWizard(interactions) {
+    form.classList.add("hidden");
+    wizard.classList.remove("hidden");
+    wizard.replaceChildren();
+
+    if (!interactions.length) {
+      wizard.textContent = "No options to resolve.";
+      return;
+    }
+
+    const element = renderInteraction(interactions[0]);
+
+    if (element) {
+      wizard.appendChild(element);
+    }
+  }
+
+  function renderNicknameDuplicateInteraction(interaction) {
+    const fragment = nicknameDuplicateTemplate.content.cloneNode(true);
+    const container = fragment.querySelector("[data-duplicate-nickname]");
+    const candidates = fragment.querySelector('[data-field="candidates"]');
+
+    container.dataset.duplicateNickname = interaction.nickname;
+    fragment.querySelector('[data-field="nickname"]').textContent = interaction.nickname;
+
+    interaction.candidates.forEach((candidate) => {
+      const candidateFragment = nicknameCandidateTemplate.content.cloneNode(true);
+      const candidateButton = candidateFragment.querySelector('[data-resolution="use-existing"]');
+
+      candidateButton.textContent = `Use ${candidate}`;
+      candidateButton.addEventListener("click", (event) => {
+        resolveNicknameDuplicate(interaction.nickname, candidate, event.currentTarget);
+      });
+      candidates.appendChild(candidateFragment);
+    });
+
+    fragment.querySelector('[data-resolution="keep"]').addEventListener("click", (event) => {
+      resolveNicknameDuplicate(interaction.nickname, "", event.currentTarget);
+    });
+
+    return fragment;
+  }
+
+  function resolveNicknameDuplicate(nickname, existingNickname, clickedButton) {
+    clickedButton.disabled = true;
+    currentRequest.nicknameOverrides = currentRequest.nicknameOverrides || {};
+    currentRequest.nicknameDuplicateSkips = currentRequest.nicknameDuplicateSkips || [];
+
+    if (existingNickname) {
+      currentRequest.nicknameOverrides[nickname] = existingNickname;
+    } else {
+      if (!currentRequest.nicknameDuplicateSkips.includes(nickname)) {
+        currentRequest.nicknameDuplicateSkips.push(nickname);
+      }
+    }
+
+    google.script.run
+      .withSuccessHandler(showWizard)
+      .withFailureHandler((failure) => {
+        error.textContent = failure.message || "Could not calculate import options.";
+        clickedButton.disabled = false;
+      })
+      .calculateMafiaRatingImport(currentRequest);
+  }
+
+  function renderInteraction(interaction) {
+    if (interaction.type === "nickname-duplicate") {
+      return renderNicknameDuplicateInteraction(interaction);
+    }
+
+    if (interaction.type === "game-result") {
+      const fragment = gameResultTemplate.content.cloneNode(true);
+      const select = fragment.querySelector('[data-field="gameResult"]');
+
+      interaction.options.forEach((gameResult) => {
+        const option = document.createElement("option");
+        option.value = gameResult;
+        option.textContent = gameResult;
+        select.appendChild(option);
+      });
+
+      fragment.querySelector('[data-resolution="close"]').addEventListener("click", () => {
+        google.script.host.close();
+      });
+      fragment.querySelector('[data-resolution="continue"]').addEventListener("click", (event) => {
+        const continueButton = event.currentTarget;
+        continueButton.disabled = true;
+        currentRequest.gameResultOverride = select.value;
+
+        google.script.run
+          .withSuccessHandler(showWizard)
+          .withFailureHandler((failure) => {
+            error.textContent = failure.message || "Could not calculate import options.";
+            continueButton.disabled = false;
+          })
+          .calculateMafiaRatingImport(currentRequest);
+      });
+
+      return fragment;
+    }
+
+    if (interaction.type === "import-result") {
+      const fragment = importResultTemplate.content.cloneNode(true);
+      const summary = interaction.summary;
+
+      fragment.querySelector('[data-field="gameResult"]').textContent = summary.gameResult;
+      fragment.querySelector('[data-field="alivePlayersCount"]').textContent = summary.alivePlayersCount;
+      fragment.querySelector('[data-field="playersCount"]').textContent = summary.playersCount;
+      fragment.querySelector('[data-field="rolesInTheGame"]').textContent = summary.rolesInTheGame.join(", ");
+      fragment.querySelector('[data-field="nightActionsCount"]').textContent = summary.nightActionsCount;
+      fragment.querySelector('[data-field="penaltiesCount"]').textContent = summary.penaltiesCount;
+
+      fragment.querySelector('[data-resolution="close"]').addEventListener("click", () => {
+        google.script.host.close();
+      });
+      fragment.querySelector('[data-resolution="import"]').addEventListener("click", (event) => {
+        const importButton = event.currentTarget;
+        importButton.disabled = true;
+
+        google.script.run
+          .withSuccessHandler(() => {
+            showForm();
+          })
+          .withFailureHandler((failure) => {
+            error.textContent = failure.message || "Could not import calculation results.";
+            importButton.disabled = false;
+          })
+          .importMafiaRatingCalculation(currentRequest);
+      });
+
+      return fragment;
+    }
+
+    return null;
+  }
+
+  function getRequest() {
+    currentRequest = {
+      spreadsheetUrl: form.spreadsheetUrl.value,
+      sourceSheetName: form.sourceSheetName.value,
+      gameNumber: form.gameNumber.value,
+      tableNumber: form.tableNumber.value,
+    };
+
+    return currentRequest;
+  }
+
+  function loadSourceSheets() {
+    const url = spreadsheetUrl.value.trim();
+
+    sourceSheetName.replaceChildren(new Option("Loading...", ""));
+    sourceSheetName.disabled = true;
+
+    if (!url || !spreadsheetUrl.validity.valid) {
+      sourceSheetName.replaceChildren(new Option("Enter Sheet URL first", ""));
+      return;
+    }
+
+    google.script.run
+      .withSuccessHandler((sheetNames) => {
+        sourceSheetName.replaceChildren(new Option("", ""));
+
+        sheetNames.forEach((sheetName) => {
+          sourceSheetName.appendChild(new Option(sheetName, sheetName));
+        });
+
+        sourceSheetName.disabled = sheetNames.length === 0;
+        error.textContent = sheetNames.length === 0 ? "No sheets found." : "";
+      })
+      .withFailureHandler((failure) => {
+        sourceSheetName.replaceChildren(new Option("Could not load sheets", ""));
+        error.textContent = failure.message || "Could not load sheets.";
+      })
+      .getMafiaRatingImportSheetNames(url);
+  }
+
+  function applyGameNumberFromSourceSheet() {
+    const match = sourceSheetName.value.match(/^game-([1-4])$/i);
+
+    gameNumber.value = match ? match[1] : "";
+  }
+
+  function showForm() {
+    wizard.classList.add("hidden");
+    wizard.replaceChildren();
+    form.classList.remove("hidden");
+    button.disabled = false;
+    error.textContent = "";
+  }
+</script>

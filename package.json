@@ -1,0 +1,16 @@
+{
+  "name": "mafia-rating",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc && node scripts/copy-assets.mjs",
+    "typecheck": "tsc --noEmit",
+    "watch": "tsc --watch",
+    "push": "npm run build && clasp push"
+  },
+  "devDependencies": {
+    "@types/google-apps-script": "^2.0.11",
+    "typescript": "^6.0.3"
+  }
+}

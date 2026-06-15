@@ -1,0 +1,47 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <?!= include("presentation/ImportDialogStyles") ?>
+  </head>
+  <body>
+    <section id="wizard" aria-live="polite">Loading...</section>
+    <div id="error" class="error" role="alert"></div>
+
+    <template id="nickname-duplicate-template">
+      <div class="wizard-option" data-duplicate-nickname>
+        <h2>Possible duplicate nickname</h2>
+        <p>New nickname: <strong data-field="nickname"></strong></p>
+        <div class="wizard-actions nickname-actions">
+          <div data-field="candidates"></div>
+          <button type="button" data-resolution="keep">Keep as-is</button>
+        </div>
+      </div>
+    </template>
+
+    <template id="nickname-candidate-template">
+      <button type="button" data-resolution="use-existing"></button>
+    </template>
+
+    <template id="nickname-sync-result-template">
+      <div class="wizard-option">
+        <h2>Sync complete</h2>
+        <dl class="game-summary">
+          <div>
+            <dt>Scanned</dt>
+            <dd data-field="scannedCount"></dd>
+          </div>
+          <div>
+            <dt>Added</dt>
+            <dd data-field="addedCount"></dd>
+          </div>
+        </dl>
+        <div class="wizard-actions">
+          <button type="button" data-resolution="close">Close</button>
+        </div>
+      </div>
+    </template>
+
+    <?!= include("presentation/SyncNicknamesDialogScript") ?>
+  </body>
+</html>

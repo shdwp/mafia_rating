@@ -1,0 +1,241 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body {
+        box-sizing: border-box;
+        color: #1f2937;
+        font: 14px Arial, sans-serif;
+        margin: 0;
+        padding: 20px;
+      }
+
+      label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+
+      .field {
+        margin-bottom: 14px;
+      }
+
+      input,
+      select,
+      button {
+        box-sizing: border-box;
+        font: inherit;
+        width: 100%;
+      }
+
+      input,
+      select {
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        padding: 8px;
+      }
+
+      input[type="checkbox"] {
+        margin: 0;
+        width: auto;
+      }
+
+      .checkbox-field {
+        align-items: center;
+        display: flex;
+        gap: 8px;
+      }
+
+      .checkbox-field label {
+        font-weight: 600;
+        margin-bottom: 0;
+      }
+
+      button {
+        background: #2563eb;
+        border: 0;
+        border-radius: 4px;
+        color: white;
+        cursor: pointer;
+        font-weight: 600;
+        margin-top: 14px;
+        padding: 10px 12px;
+      }
+
+      button:disabled {
+        background: #94a3b8;
+        cursor: default;
+      }
+
+      .error {
+        color: #b91c1c;
+        margin-top: 10px;
+        min-height: 18px;
+      }
+    </style>
+  </head>
+  <body>
+    <form id="day-scores-form">
+      <div class="field">
+        <label for="spreadsheet-url">Sheet URL</label>
+        <input
+          id="spreadsheet-url"
+          name="spreadsheetUrl"
+          pattern="https://docs\.google\.com/spreadsheets/d/.+"
+          type="url"
+        >
+      </div>
+
+      <div class="field">
+        <label for="data-sheet">Data sheet</label>
+        <select id="data-sheet" name="dataSheet" required disabled></select>
+      </div>
+
+      <div class="field">
+        <label for="minimum-games">Minimum games</label>
+        <input
+          id="minimum-games"
+          min="0"
+          name="minimumGames"
+          step="1"
+          type="number"
+          value="0"
+        >
+      </div>
+
+      <div class="field">
+        <label for="minimum-games-for-average-score">Minimum Games for Average Score</label>
+        <input
+          id="minimum-games-for-average-score"
+          min="0"
+          name="minimumGamesForAverageScore"
+          step="1"
+          type="number"
+          value="0"
+        >
+      </div>
+
+      <div class="field">
+        <label for="minimum-games-per-role">Minimum Games per Role</label>
+        <input
+          id="minimum-games-per-role"
+          min="0"
+          name="minimumGamesPerRole"
+          step="1"
+          type="number"
+          value="0"
+        >
+      </div>
+
+      <div class="field checkbox-field">
+        <input
+          id="calculate-auxiliary-tables"
+          name="calculateAuxiliaryTables"
+          type="checkbox"
+        >
+        <label for="calculate-auxiliary-tables">Calculate auxiliary tables</label>
+      </div>
+
+      <div id="auxiliary-table-limit-field" class="field">
+        <label for="auxiliary-table-limit">Aux. table players</label>
+        <input
+          id="auxiliary-table-limit"
+          min="1"
+          name="auxiliaryTableLimit"
+          step="1"
+          type="number"
+          value="5"
+        >
+      </div>
+
+      <button id="calculate-button" type="submit">Calculate</button>
+      <div id="error" class="error" role="alert"></div>
+    </form>
+
+    <script>
+      const form = document.getElementById("day-scores-form");
+      const spreadsheetUrl = document.getElementById("spreadsheet-url");
+      const select = document.getElementById("data-sheet");
+      const minimumGames = document.getElementById("minimum-games");
+      const minimumGamesForAverageScore = document.getElementById("minimum-games-for-average-score");
+      const minimumGamesPerRole = document.getElementById("minimum-games-per-role");
+      const auxiliaryTableLimit = document.getElementById("auxiliary-table-limit");
+      const auxiliaryTableLimitField = document.getElementById("auxiliary-table-limit-field");
+      const calculateAuxiliaryTables = document.getElementById("calculate-auxiliary-tables");
+      const button = document.getElementById("calculate-button");
+      const error = document.getElementById("error");
+
+      button.disabled = true;
+      toggleAuxiliaryTableLimit();
+
+      spreadsheetUrl.addEventListener("change", loadDataSheets);
+      spreadsheetUrl.addEventListener("blur", loadDataSheets);
+      calculateAuxiliaryTables.addEventListener("change", toggleAuxiliaryTableLimit);
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+
+        if (!form.reportValidity()) {
+          return;
+        }
+
+        error.textContent = "";
+        button.disabled = true;
+
+        google.script.run
+          .withSuccessHandler(() => {
+            google.script.host.close();
+          })
+          .withFailureHandler((failure) => {
+            error.textContent = failure.message || "Could not calculate day scores.";
+            button.disabled = false;
+          })
+          .calculateMafiaRatingDayScores(
+            spreadsheetUrl.value,
+            select.value,
+            Number(minimumGames.value),
+            Number(minimumGamesForAverageScore.value),
+            Number(minimumGamesPerRole.value),
+            Number(auxiliaryTableLimit.value),
+            calculateAuxiliaryTables.checked,
+          );
+      });
+
+      function toggleAuxiliaryTableLimit() {
+        auxiliaryTableLimitField.hidden = !calculateAuxiliaryTables.checked;
+      }
+
+      function loadDataSheets() {
+        if (spreadsheetUrl.value && !spreadsheetUrl.reportValidity()) {
+          return;
+        }
+
+        error.textContent = "";
+        button.disabled = true;
+        select.disabled = true;
+
+        google.script.run
+          .withSuccessHandler((sheetNames) => {
+            select.replaceChildren();
+
+            sheetNames.forEach((sheetName) => {
+              const option = document.createElement("option");
+              option.value = sheetName;
+              option.textContent = sheetName;
+              select.appendChild(option);
+            });
+
+            select.disabled = sheetNames.length === 0;
+            button.disabled = sheetNames.length === 0;
+            error.textContent = sheetNames.length === 0 ? "No DATA sheets found." : "";
+          })
+          .withFailureHandler((failure) => {
+            error.textContent = failure.message || "Could not load DATA sheets.";
+            button.disabled = true;
+          })
+          .getMafiaRatingDataSheetNames(spreadsheetUrl.value);
+      }
+    </script>
+  </body>
+</html>

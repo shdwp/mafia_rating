@@ -1,0 +1,115 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <?!= include("presentation/ImportDialogStyles") ?>
+  </head>
+  <body>
+    <form id="import-form">
+      <div class="field">
+        <label for="spreadsheet-url">Sheet URL</label>
+        <input
+          id="spreadsheet-url"
+          name="spreadsheetUrl"
+          pattern="https://docs\.google\.com/spreadsheets/d/.+"
+          required
+          type="url"
+        >
+      </div>
+
+      <div class="field">
+        <label for="source-sheet-name">Source sheet</label>
+        <select id="source-sheet-name" name="sourceSheetName" required disabled>
+          <option value="">Enter Sheet URL first</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="game-number">Game number</label>
+        <select id="game-number" name="gameNumber" required>
+          <option value=""></option>
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+          <option value="4">4</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label for="table-number">Table number</label>
+        <select id="table-number" name="tableNumber" required>
+          <option value="first">First</option>
+          <option value="second">Second</option>
+        </select>
+      </div>
+
+      <button id="calculate-button" type="submit">Calculate and import</button>
+      <div id="error" class="error" role="alert"></div>
+    </form>
+
+    <section id="wizard" class="hidden" aria-live="polite"></section>
+
+    <template id="nickname-duplicate-template">
+      <div class="wizard-option" data-duplicate-nickname>
+        <h2>Possible duplicate nickname</h2>
+        <p>New nickname: <strong data-field="nickname"></strong></p>
+        <div class="wizard-actions nickname-actions">
+          <div data-field="candidates"></div>
+          <button type="button" data-resolution="keep">Keep as-is</button>
+        </div>
+      </div>
+    </template>
+
+    <template id="nickname-candidate-template">
+      <button type="button" data-resolution="use-existing"></button>
+    </template>
+
+    <template id="game-result-template">
+      <div class="wizard-option">
+        <h2>Select game result</h2>
+        <div class="field">
+          <label for="game-result-override">Result</label>
+          <select id="game-result-override" data-field="gameResult"></select>
+        </div>
+        <div class="wizard-actions">
+          <button type="button" data-resolution="continue">Continue</button>
+          <button type="button" data-resolution="close">Close</button>
+        </div>
+      </div>
+    </template>
+
+    <template id="import-result-template">
+      <div class="wizard-option">
+        <h2>Import result</h2>
+        <dl class="game-summary">
+          <div>
+            <dt>Result</dt>
+            <dd data-field="gameResult"></dd>
+          </div>
+          <div>
+            <dt>Players</dt>
+            <dd><span data-field="alivePlayersCount"></span>/<span data-field="playersCount"></span> alive</dd>
+          </div>
+          <div>
+            <dt>Roles</dt>
+            <dd data-field="rolesInTheGame"></dd>
+          </div>
+          <div>
+            <dt>Night actions</dt>
+            <dd data-field="nightActionsCount"></dd>
+          </div>
+          <div>
+            <dt>Penalties</dt>
+            <dd data-field="penaltiesCount"></dd>
+          </div>
+        </dl>
+        <div class="wizard-actions">
+          <button type="button" data-resolution="import">Import</button>
+          <button type="button" data-resolution="close">Close</button>
+        </div>
+      </div>
+    </template>
+
+    <?!= include("presentation/ImportDialogScript") ?>
+  </body>
+</html>

@@ -1,0 +1,89 @@
+<script>
+  const wizard = document.getElementById("wizard");
+  const error = document.getElementById("error");
+  const nicknameDuplicateTemplate = document.getElementById("nickname-duplicate-template");
+  const nicknameCandidateTemplate = document.getElementById("nickname-candidate-template");
+  const nicknameSyncResultTemplate = document.getElementById("nickname-sync-result-template");
+  let currentRequest = {};
+
+  runSync();
+
+  function runSync() {
+    google.script.run
+      .withSuccessHandler(showWizard)
+      .withFailureHandler((failure) => {
+        error.textContent = failure.message || "Could not sync nicknames.";
+      })
+      .calculateMafiaRatingManualNicknameSync(currentRequest);
+  }
+
+  function showWizard(interactions) {
+    wizard.replaceChildren();
+
+    const element = renderInteraction(interactions[0]);
+
+    if (element) {
+      wizard.appendChild(element);
+    }
+  }
+
+  function renderInteraction(interaction) {
+    if (interaction.type === "nickname-duplicate") {
+      return renderNicknameDuplicateInteraction(interaction);
+    }
+
+    if (interaction.type === "nickname-sync-result") {
+      const fragment = nicknameSyncResultTemplate.content.cloneNode(true);
+
+      fragment.querySelector('[data-field="scannedCount"]').textContent = interaction.scannedCount;
+      fragment.querySelector('[data-field="addedCount"]').textContent = interaction.addedCount;
+      fragment.querySelector('[data-resolution="close"]').addEventListener("click", () => {
+        google.script.host.close();
+      });
+
+      return fragment;
+    }
+
+    return null;
+  }
+
+  function renderNicknameDuplicateInteraction(interaction) {
+    const fragment = nicknameDuplicateTemplate.content.cloneNode(true);
+    const container = fragment.querySelector("[data-duplicate-nickname]");
+    const candidates = fragment.querySelector('[data-field="candidates"]');
+
+    container.dataset.duplicateNickname = interaction.nickname;
+    fragment.querySelector('[data-field="nickname"]').textContent = interaction.nickname;
+
+    interaction.candidates.forEach((candidate) => {
+      const candidateFragment = nicknameCandidateTemplate.content.cloneNode(true);
+      const candidateButton = candidateFragment.querySelector('[data-resolution="use-existing"]');
+
+      candidateButton.textContent = `Use ${candidate}`;
+      candidateButton.addEventListener("click", (event) => {
+        resolveNicknameDuplicate(interaction.nickname, candidate, event.currentTarget);
+      });
+      candidates.appendChild(candidateFragment);
+    });
+
+    fragment.querySelector('[data-resolution="keep"]').addEventListener("click", (event) => {
+      resolveNicknameDuplicate(interaction.nickname, "", event.currentTarget);
+    });
+
+    return fragment;
+  }
+
+  function resolveNicknameDuplicate(nickname, existingNickname, clickedButton) {
+    clickedButton.disabled = true;
+    currentRequest.nicknameOverrides = currentRequest.nicknameOverrides || {};
+    currentRequest.nicknameDuplicateSkips = currentRequest.nicknameDuplicateSkips || [];
+
+    if (existingNickname) {
+      currentRequest.nicknameOverrides[nickname] = existingNickname;
+    } else if (!currentRequest.nicknameDuplicateSkips.includes(nickname)) {
+      currentRequest.nicknameDuplicateSkips.push(nickname);
+    }
+
+    runSync();
+  }
+</script>
