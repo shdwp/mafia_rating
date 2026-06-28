@@ -41,7 +41,7 @@ namespace MafiaRating.Data {
     private parsePlayers(values: unknown[][]): GamePlayer[] {
       const players: GamePlayer[] = [];
 
-      for (let row = 3; row <= 16; row++) {
+      for (let row = 3; row <= 18; row++) {
         const roleText = this.readCell(values, row, 4);
 
         if (roleText === "Empty") {
