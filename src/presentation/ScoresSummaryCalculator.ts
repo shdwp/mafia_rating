@@ -40,7 +40,7 @@ namespace MafiaRating.Presentation {
             entries,
             minimumGamesPerRole,
             auxiliaryTableLimit,
-            [MafiaRating.Data.GameRole.Mafia, MafiaRating.Data.GameRole.Don],
+            [MafiaRating.Data.GameRole.Mafia, MafiaRating.Data.GameRole.Don, MafiaRating.Data.GameRole.Priest],
             "Середній бал за мафію",
           ),
           this.createRankedTable(
