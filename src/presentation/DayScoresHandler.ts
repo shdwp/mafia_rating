@@ -22,18 +22,16 @@ namespace MafiaRating.Presentation {
     handleCalculate(
       spreadsheetUrl: string,
       sheetName: string,
-      minimumGames: number,
-      minimumGamesForAverageScore: number,
-      minimumGamesPerRole: number,
+      minimumGamesByAuxiliaryTableText: string,
       auxiliaryTableLimit: number,
       calculateAuxiliaryTables: boolean,
     ): void {
-      this.validateMinimumGames(minimumGames);
-      this.validateMinimumGamesForAverageScore(minimumGamesForAverageScore);
-      this.validateMinimumGamesPerRole(minimumGamesPerRole);
+      const minimumGamesByAuxiliaryTable = calculateAuxiliaryTables
+        ? this.parseMinimumGamesByAuxiliaryTable(minimumGamesByAuxiliaryTableText)
+        : [0];
       this.validateAuxiliaryTableLimit(auxiliaryTableLimit);
       MafiaRating.Gateway.DebugLogger.info(
-        `Day scores calculation sheet=${sheetName} minGames=${minimumGames} minAvgGames=${minimumGamesForAverageScore} minRoleGames=${minimumGamesPerRole} auxLimit=${auxiliaryTableLimit} aux=${calculateAuxiliaryTables}`,
+        `Day scores calculation sheet=${sheetName} auxMinGames=${minimumGamesByAuxiliaryTable.join(",")} auxLimit=${auxiliaryTableLimit} aux=${calculateAuxiliaryTables}`,
       );
 
       const sourceSpreadsheet = this.openSourceSpreadsheet(spreadsheetUrl);
@@ -46,35 +44,29 @@ namespace MafiaRating.Presentation {
       const targetSheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
       const report = new ScoresSummaryCalculator().calculate(
         [sourceSheet.getDataRange().getValues()],
-        minimumGames,
-        minimumGamesForAverageScore,
-        minimumGamesPerRole,
+        minimumGamesByAuxiliaryTable,
         auxiliaryTableLimit,
         calculateAuxiliaryTables,
         new MafiaRating.Gateway.NicknamesSheet().getSkippedNicknames(),
       );
 
-      targetSheet.clearContents();
-      new ScoresReportWriter().write(targetSheet, report);
+      const reportWriter = new ScoresReportWriter();
+      reportWriter.erase(targetSheet, report);
+      reportWriter.write(targetSheet, report);
       MafiaRating.Gateway.DebugLogger.info("Day scores calculation finished");
     }
 
-    private validateMinimumGames(minimumGames: number): void {
-      if (!Number.isInteger(minimumGames) || minimumGames < 0) {
-        throw new Error("Minimum games must be a non-negative integer.");
-      }
-    }
+    private parseMinimumGamesByAuxiliaryTable(value: string): number[] {
+      const items = value.split(",").map((item) => item.trim());
 
-    private validateMinimumGamesForAverageScore(minimumGamesForAverageScore: number): void {
-      if (!Number.isInteger(minimumGamesForAverageScore) || minimumGamesForAverageScore < 0) {
-        throw new Error("Minimum games for average score must be a non-negative integer.");
+      if (
+        items.length === 0 ||
+        items.some((item) => !/^\d+$/.test(item))
+      ) {
+        throw new Error("Auxiliary table minimum games must be comma-separated non-negative integers.");
       }
-    }
 
-    private validateMinimumGamesPerRole(minimumGamesPerRole: number): void {
-      if (!Number.isInteger(minimumGamesPerRole) || minimumGamesPerRole < 0) {
-        throw new Error("Minimum games per role must be a non-negative integer.");
-      }
+      return items.map((item) => Number(item));
     }
 
     private validateAuxiliaryTableLimit(auxiliaryTableLimit: number): void {

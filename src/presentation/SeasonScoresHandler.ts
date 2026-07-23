@@ -1,8 +1,9 @@
 namespace MafiaRating.Presentation {
   export class SeasonScoresHandler {
     handleOpen(): void {
-      const html = HtmlService.createTemplateFromFile("presentation/SeasonScoresDialog")
-        .evaluate()
+      const template = HtmlService.createTemplateFromFile("presentation/SeasonScoresDialog");
+      template.minimumGamesByAuxiliaryTable = this.getMinimumGamesByAuxiliaryTableText();
+      const html = template.evaluate()
         .setWidth(420)
         .setHeight(520);
 
@@ -11,18 +12,16 @@ namespace MafiaRating.Presentation {
 
     handleCalculate(
       spreadsheetUrl: string,
-      minimumGames: number,
-      minimumGamesForAverageScore: number,
-      minimumGamesPerRole: number,
+      minimumGamesByAuxiliaryTableText: string,
       auxiliaryTableLimit: number,
       calculateAuxiliaryTables: boolean,
     ): void {
-      this.validateMinimumGames(minimumGames);
-      this.validateMinimumGamesForAverageScore(minimumGamesForAverageScore);
-      this.validateMinimumGamesPerRole(minimumGamesPerRole);
+      const minimumGamesByAuxiliaryTable = calculateAuxiliaryTables
+        ? this.parseMinimumGamesByAuxiliaryTable(minimumGamesByAuxiliaryTableText)
+        : [0];
       this.validateAuxiliaryTableLimit(auxiliaryTableLimit);
       MafiaRating.Gateway.DebugLogger.info(
-        `Season scores calculation minGames=${minimumGames} minAvgGames=${minimumGamesForAverageScore} minRoleGames=${minimumGamesPerRole} auxLimit=${auxiliaryTableLimit} aux=${calculateAuxiliaryTables}`,
+        `Season scores calculation auxMinGames=${minimumGamesByAuxiliaryTable.join(",")} auxLimit=${auxiliaryTableLimit} aux=${calculateAuxiliaryTables}`,
       );
 
       const sourceSpreadsheet = this.openSourceSpreadsheet(spreadsheetUrl);
@@ -38,35 +37,44 @@ namespace MafiaRating.Presentation {
       const targetSheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
       const report = new ScoresSummaryCalculator().calculate(
         dataSheets.map((sheet) => sheet.getDataRange().getValues()),
-        minimumGames,
-        minimumGamesForAverageScore,
-        minimumGamesPerRole,
+        minimumGamesByAuxiliaryTable,
         auxiliaryTableLimit,
         calculateAuxiliaryTables,
         new MafiaRating.Gateway.NicknamesSheet().getSkippedNicknames(),
       );
 
-      targetSheet.clearContents();
-      new ScoresReportWriter().write(targetSheet, report);
+      const reportWriter = new ScoresReportWriter();
+      reportWriter.erase(targetSheet, report);
+      reportWriter.write(targetSheet, report);
       MafiaRating.Gateway.DebugLogger.info("Season scores calculation finished");
     }
 
-    private validateMinimumGames(minimumGames: number): void {
-      if (!Number.isInteger(minimumGames) || minimumGames < 0) {
-        throw new Error("Minimum games must be a non-negative integer.");
-      }
+    private getMinimumGamesByAuxiliaryTableText(): string {
+      const defaultValue = "3, 3, 2, 3, 3, 3, 1";
+      const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+      const minimumGames = Array.from(
+        { length: ScoresReportLayout.auxiliaryTableCount },
+        (_, index) => {
+          const position = ScoresReportLayout.getAuxiliaryMinimumGamesPosition(index);
+
+          return sheet.getRange(position.row, position.column).getDisplayValue().trim();
+        },
+      );
+
+      return minimumGames.some((value) => value !== "") ? minimumGames.join(", ") : defaultValue;
     }
 
-    private validateMinimumGamesForAverageScore(minimumGamesForAverageScore: number): void {
-      if (!Number.isInteger(minimumGamesForAverageScore) || minimumGamesForAverageScore < 0) {
-        throw new Error("Minimum games for average score must be a non-negative integer.");
-      }
-    }
+    private parseMinimumGamesByAuxiliaryTable(value: string): number[] {
+      const items = value.split(",").map((item) => item.trim());
 
-    private validateMinimumGamesPerRole(minimumGamesPerRole: number): void {
-      if (!Number.isInteger(minimumGamesPerRole) || minimumGamesPerRole < 0) {
-        throw new Error("Minimum games per role must be a non-negative integer.");
+      if (
+        items.length === 0 ||
+        items.some((item) => !/^\d+$/.test(item))
+      ) {
+        throw new Error("Auxiliary table minimum games must be comma-separated non-negative integers.");
       }
+
+      return items.map((item) => Number(item));
     }
 
     private validateAuxiliaryTableLimit(auxiliaryTableLimit: number): void {

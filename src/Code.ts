@@ -46,9 +46,7 @@ function getMafiaRatingDataSheetNames(spreadsheetUrl: string): string[] {
 function calculateMafiaRatingDayScores(
   spreadsheetUrl: string,
   sheetName: string,
-  minimumGames: number,
-  minimumGamesForAverageScore: number,
-  minimumGamesPerRole: number,
+  minimumGamesByAuxiliaryTable: string,
   auxiliaryTableLimit: number,
   calculateAuxiliaryTables: boolean,
 ): void {
@@ -56,9 +54,7 @@ function calculateMafiaRatingDayScores(
     new MafiaRating.Presentation.ExtensionHandler().handleCalculateDayScores(
       spreadsheetUrl,
       sheetName,
-      minimumGames,
-      minimumGamesForAverageScore,
-      minimumGamesPerRole,
+      minimumGamesByAuxiliaryTable,
       auxiliaryTableLimit,
       calculateAuxiliaryTables,
     ),
@@ -67,18 +63,14 @@ function calculateMafiaRatingDayScores(
 
 function calculateMafiaRatingSeasonScores(
   spreadsheetUrl: string,
-  minimumGames: number,
-  minimumGamesForAverageScore: number,
-  minimumGamesPerRole: number,
+  minimumGamesByAuxiliaryTable: string,
   auxiliaryTableLimit: number,
   calculateAuxiliaryTables: boolean,
 ): void {
   runWithMafiaRatingDebugLog("calculateMafiaRatingSeasonScores", () =>
     new MafiaRating.Presentation.ExtensionHandler().handleCalculateSeasonScores(
       spreadsheetUrl,
-      minimumGames,
-      minimumGamesForAverageScore,
-      minimumGamesPerRole,
+      minimumGamesByAuxiliaryTable,
       auxiliaryTableLimit,
       calculateAuxiliaryTables,
     ),

@@ -11,6 +11,7 @@ namespace MafiaRating.Data {
     sheriffMafiaCheckPoints = 1;
     sheriffKillerAfterMafiaTargetedPoints = 1;
     doctorHealPoints = 1;
+    doctorSheriffHealPoints = 2;
     killerNonCivilianTargetPoints = 1;
     priestImportantRoleBlockPoints = 1;
     donSheriffTargetPoints = 1;

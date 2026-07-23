@@ -76,33 +76,6 @@
         pattern="https://docs\.google\.com/spreadsheets/d/.+"
         type="url"
       >
-      <label for="minimum-games">Minimum games</label>
-      <input
-        id="minimum-games"
-        min="0"
-        name="minimumGames"
-        step="1"
-        type="number"
-        value="0"
-      >
-      <label for="minimum-games-for-average-score">Minimum Games for Average Score</label>
-      <input
-        id="minimum-games-for-average-score"
-        min="0"
-        name="minimumGamesForAverageScore"
-        step="1"
-        type="number"
-        value="0"
-      >
-      <label for="minimum-games-per-role">Minimum Games per Role</label>
-      <input
-        id="minimum-games-per-role"
-        min="0"
-        name="minimumGamesPerRole"
-        step="1"
-        type="number"
-        value="0"
-      >
       <div class="checkbox-field">
         <input
           checked
@@ -112,7 +85,14 @@
         >
         <label for="calculate-auxiliary-tables">Calculate auxiliary tables</label>
       </div>
-      <div id="auxiliary-table-limit-field">
+      <div id="auxiliary-table-fields">
+        <label for="minimum-games-by-auxiliary-table">Minimum games by aux. table</label>
+        <input
+          id="minimum-games-by-auxiliary-table"
+          name="minimumGamesByAuxiliaryTable"
+          type="text"
+          value="<?= minimumGamesByAuxiliaryTable ?>"
+        >
         <label for="auxiliary-table-limit">Aux. table players</label>
         <input
           id="auxiliary-table-limit"
@@ -130,11 +110,9 @@
     <script>
       const form = document.getElementById("season-scores-form");
       const spreadsheetUrl = document.getElementById("spreadsheet-url");
-      const minimumGames = document.getElementById("minimum-games");
-      const minimumGamesForAverageScore = document.getElementById("minimum-games-for-average-score");
-      const minimumGamesPerRole = document.getElementById("minimum-games-per-role");
+      const minimumGamesByAuxiliaryTable = document.getElementById("minimum-games-by-auxiliary-table");
       const auxiliaryTableLimit = document.getElementById("auxiliary-table-limit");
-      const auxiliaryTableLimitField = document.getElementById("auxiliary-table-limit-field");
+      const auxiliaryTableFields = document.getElementById("auxiliary-table-fields");
       const calculateAuxiliaryTables = document.getElementById("calculate-auxiliary-tables");
       const button = document.getElementById("calculate-button");
       const error = document.getElementById("error");
@@ -158,16 +136,14 @@
           })
           .calculateMafiaRatingSeasonScores(
             spreadsheetUrl.value,
-            Number(minimumGames.value),
-            Number(minimumGamesForAverageScore.value),
-            Number(minimumGamesPerRole.value),
+            minimumGamesByAuxiliaryTable.value,
             Number(auxiliaryTableLimit.value),
             calculateAuxiliaryTables.checked,
           );
       });
 
       function toggleAuxiliaryTableLimit() {
-        auxiliaryTableLimitField.hidden = !calculateAuxiliaryTables.checked;
+        auxiliaryTableFields.hidden = !calculateAuxiliaryTables.checked;
       }
     </script>
   </body>

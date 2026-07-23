@@ -2,9 +2,7 @@ namespace MafiaRating.Presentation {
   export class ScoresSummaryCalculator {
     calculate(
       valuesSets: unknown[][][],
-      minimumGames: number,
-      minimumGamesForAverageScore: number,
-      minimumGamesPerRole: number,
+      minimumGamesByAuxiliaryTable: number[],
       auxiliaryTableLimit: number,
       calculateAuxiliaryTables: boolean,
       skippedNicknames: string[] = [],
@@ -16,102 +14,128 @@ namespace MafiaRating.Presentation {
       );
       valuesSets.forEach((values) => this.addValues(entries, values, skippedNicknames));
       MafiaRating.Gateway.DebugLogger.info(`Score summary aggregated players=${entries.size}`);
+      const minimumGames = (tableIndex: number) =>
+        this.getMinimumGamesByAuxiliaryTable(minimumGamesByAuxiliaryTable, tableIndex);
 
       const report = {
         mainTable: this.createMainTable(entries),
         sideTables: calculateAuxiliaryTables ? [
-          this.createRankedTable(entries, minimumGamesForAverageScore, "Середній бал", (entry) =>
+          this.createRankedTable(entries, minimumGames(0), "С.бал", (entry) =>
             this.average(entry.points, entry.games),
             undefined,
             auxiliaryTableLimit,
+            undefined,
+            undefined,
+            true,
+            1,
           ),
           this.createRoleScoreTable(
             entries,
-            minimumGamesPerRole,
+            minimumGames(1),
             auxiliaryTableLimit,
             [
               MafiaRating.Data.GameRole.Civilian,
               MafiaRating.Data.GameRole.Doctor,
               MafiaRating.Data.GameRole.Sheriff,
             ],
-            "Середній бал за мирних",
+            "С.бал",
+            2,
           ),
           this.createRoleScoreTable(
             entries,
-            minimumGamesPerRole,
+            minimumGames(2),
             auxiliaryTableLimit,
             [MafiaRating.Data.GameRole.Mafia, MafiaRating.Data.GameRole.Don, MafiaRating.Data.GameRole.Priest],
-            "Середній бал за мафію",
+            "С.бал",
+            3,
           ),
           this.createRankedTable(
             entries,
-            minimumGames,
+            minimumGames(3),
             "% перемог",
             (entry) => this.percentage(entry.wins, entry.games),
             undefined,
             auxiliaryTableLimit,
-            (score) => `${score}%`,
+            undefined,
+            undefined,
+            false,
+            4,
           ),
           this.createRankedTable(
             entries,
-            minimumGames,
+            minimumGames(4),
             "% виголосувано",
             (entry) => this.percentage(entry.votedOut, entry.games),
             (entry) => entry.votedOut > 0,
             auxiliaryTableLimit,
-            (score) => `${score}%`,
+            undefined,
+            undefined,
+            false,
+            5,
           ),
           this.createRankedTable(
             entries,
-            minimumGames,
+            minimumGames(5),
             "% вбито",
             (entry) => this.percentage(entry.killedByNight, entry.games),
             (entry) => entry.killedByNight > 0,
             auxiliaryTableLimit,
-            (score) => `${score}%`,
+            undefined,
+            undefined,
+            false,
+            6,
           ),
           this.createRankedTable(
             entries,
-            minimumGames,
-            "Успішність компенсацій",
-            (entry) => this.average(entry.compensationGuessPoints, entry.compensationPoints),
+            minimumGames(6),
+            "% вгаданої мафії",
+            (entry) => this.averageGuessPointsPercentage(entry),
             (entry) => entry.compensationPoints > 0,
             auxiliaryTableLimit,
+            undefined,
+            (entry) => entry.compensationPoints,
+            false,
+            7,
           ),
           this.createRoleNightActionTable(
             entries,
-            minimumGamesPerRole,
+            minimumGames(7),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Don,
-            "Сер. нічні бали дона",
+            "С. нічний бал",
+            8,
           ),
           this.createRoleNightActionTable(
             entries,
-            minimumGamesPerRole,
+            minimumGames(8),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Priest,
-            "Сер. нічні бали священика",
+            "С. нічний бал",
+            9,
           ),
           this.createRoleNightActionTable(
             entries,
-            minimumGamesPerRole,
+            minimumGames(9),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Killer,
-            "Сер. нічні бали кілера",
+            "С. нічний бал",
+            10,
           ),
           this.createRoleNightActionTable(
             entries,
-            minimumGamesPerRole,
+            minimumGames(10),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Sheriff,
-            "Сер. нічні бали шерифа",
+            "С. нічний бал",
+            11,
           ),
           this.createRoleNightActionTable(
             entries,
-            minimumGamesPerRole,
+            minimumGames(11),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Doctor,
-            "Сер. нічні бали лікаря",
+            "С. нічний бал",
+            12,
           ),
         ] : [],
       };
@@ -124,7 +148,12 @@ namespace MafiaRating.Presentation {
 
     private createMainTable(entries: Map<string, ScoresSummaryEntry>): (string | number)[][] {
       const rows = Array.from(entries.entries())
-        .sort((left, right) => right[1].points - left[1].points || left[0].localeCompare(right[0]));
+        .sort((left, right) =>
+          right[1].points - left[1].points ||
+          right[1].games - left[1].games ||
+          left[0].localeCompare(right[0])
+        );
+      const pointMedals = this.createMedalLookup(rows.map(([, entry]) => entry.points));
       const headers = [
         "Нікнейм",
         "Ігри",
@@ -134,7 +163,7 @@ namespace MafiaRating.Presentation {
       ];
       const values = rows.map(([nickname, entry], index) => {
         const row: (string | number)[] = [
-          nickname,
+          `${pointMedals.get(entry.points) || ""}${nickname}`,
           entry.games,
           entry.points,
           entry.wins,
@@ -145,7 +174,7 @@ namespace MafiaRating.Presentation {
       });
 
       return [
-        ["Місце", ...headers],
+        ["№", ...headers],
         ...values,
       ];
     }
@@ -207,6 +236,7 @@ namespace MafiaRating.Presentation {
       auxiliaryTableLimit: number,
       roles: MafiaRating.Data.GameRole[],
       scoreColumnName: string,
+      auxiliaryTableIndex: number,
     ): ScoresRankedTable {
       return this.createRankedTable(
         entries,
@@ -219,6 +249,10 @@ namespace MafiaRating.Presentation {
         },
         (entry) => this.sumRoleValues(entry.roleGames, roles) >= minimumGamesPerRole,
         auxiliaryTableLimit,
+        undefined,
+        (entry) => this.sumRoleValues(entry.roleGames, roles),
+        false,
+        auxiliaryTableIndex,
       );
     }
 
@@ -228,6 +262,7 @@ namespace MafiaRating.Presentation {
       auxiliaryTableLimit: number,
       role: MafiaRating.Data.GameRole,
       scoreColumnName: string,
+      auxiliaryTableIndex: number,
     ): ScoresRankedTable {
       return this.createRankedTable(
         entries,
@@ -240,6 +275,10 @@ namespace MafiaRating.Presentation {
           return roleGames > 0 && roleGames >= minimumGamesPerRole;
         },
         auxiliaryTableLimit,
+        undefined,
+        (entry) => entry.roleGames[role] || 0,
+        false,
+        auxiliaryTableIndex,
       );
     }
 
@@ -251,23 +290,50 @@ namespace MafiaRating.Presentation {
       include: ((entry: ScoresSummaryEntry) => boolean) | undefined,
       limit: number,
       formatScore: (score: number) => string | number = (score) => score,
+      rankGames: (entry: ScoresSummaryEntry) => number = (entry) => entry.games,
+      showFirstPlaceMedal = false,
+      auxiliaryTableIndex = 0,
     ): ScoresRankedTable {
       const shouldInclude = include || (() => true);
-      const rows = this.eligibleEntries(entries, minimumGames)
+      const rowsWithScores = Array.from(entries.entries())
         .filter(([, entry]) => shouldInclude(entry))
         .map(([nickname, entry]) => ({
           nickname,
           score: score(entry),
-        }))
+          games: rankGames(entry),
+        }));
+
+      rowsWithScores
+        .filter((row) => row.games > 0)
+        .forEach((row) =>
+          MafiaRating.Gateway.DebugLogger.info(
+            `Aux table #${auxiliaryTableIndex} participant="${row.nickname}" games=${row.games} minimumGames=${minimumGames} score=${formatScore(row.score)}`,
+          ),
+        );
+
+      const rows = rowsWithScores
+        .filter((row) => row.games >= minimumGames)
         .filter((row) => row.score !== 0)
-        .sort((left, right) => right.score - left.score || left.nickname.localeCompare(right.nickname))
+        .sort((left, right) =>
+          right.score - left.score ||
+          right.games - left.games ||
+          left.nickname.localeCompare(right.nickname)
+        )
         .slice(0, limit);
+      const scoreMedals = showFirstPlaceMedal
+        ? this.createFirstPlaceMedalLookup(rows.map((row) => row.score))
+        : new Map<number, string>();
 
       return {
         rows: [
-          ["Місце", "Нікнейм", scoreColumnName],
+          ["№", "Нікнейм", "Ігри", scoreColumnName],
           ...this.padRows(
-            rows.map((row, index) => [index + 1, row.nickname, formatScore(row.score)]),
+            rows.map((row, index) => [
+              index + 1,
+              `${scoreMedals.get(row.score) || ""}${row.nickname}`,
+              row.games,
+              formatScore(row.score),
+            ]),
             limit,
           ),
         ],
@@ -278,7 +344,7 @@ namespace MafiaRating.Presentation {
       const result = rows.slice();
 
       while (result.length < length) {
-        result.push(["", "", ""]);
+        result.push(["", "", "", ""]);
       }
 
       return result;
@@ -288,19 +354,38 @@ namespace MafiaRating.Presentation {
       return roles.reduce((sum, role) => sum + (values[role] || 0), 0);
     }
 
-    private eligibleEntries(
-      entries: Map<string, ScoresSummaryEntry>,
-      minimumGames: number,
-    ): [string, ScoresSummaryEntry][] {
-      return Array.from(entries.entries()).filter(([, entry]) => entry.games >= minimumGames);
+    private getMinimumGamesByAuxiliaryTable(values: number[], tableIndex: number): number {
+      return values[Math.min(tableIndex, values.length - 1)];
     }
 
     private average(points: number, games: number): number {
-      return games === 0 ? 0 : Math.round((points / games) * 100) / 100;
+      return games === 0 ? 0 : points / games;
     }
 
     private percentage(count: number, games: number): number {
-      return games === 0 ? 0 : Math.round((count / games) * 100);
+      return games === 0 ? 0 : count / games;
+    }
+
+    private createMedalLookup(scores: number[]): Map<number, string> {
+      const medals = ["\uD83E\uDD47", "\uD83E\uDD48", "\uD83E\uDD49"];
+      const uniqueScores = scores
+        .filter((score, index, values) => values.indexOf(score) === index)
+        .sort((left, right) => right - left)
+        .slice(0, medals.length);
+
+      return new Map(uniqueScores.map((score, index) => [score, medals[index]]));
+    }
+
+    private createFirstPlaceMedalLookup(scores: number[]): Map<number, string> {
+      if (scores.length === 0) {
+        return new Map();
+      }
+
+      return new Map([[Math.max(...scores), "\uD83E\uDD47"]]);
+    }
+
+    private averageGuessPointsPercentage(entry: ScoresSummaryEntry): number {
+      return this.average(entry.compensationGuessPoints, entry.compensationPoints) / 2;
     }
 
     private readNumber(row: unknown[], column: number): number {
@@ -316,47 +401,79 @@ namespace MafiaRating.Presentation {
     }
   }
 
+  export class ScoresReportLayout {
+    static readonly auxiliaryTableCount = 12;
+    static readonly auxiliaryTableStartRow = 5;
+    static readonly auxiliaryTableStartColumn = 10;
+    static readonly auxiliaryTableWidth = 4;
+    static readonly auxiliaryTablesPerRow = 3;
+    static readonly auxiliaryTableGap = 1;
+    static readonly auxiliaryTableVerticalGap = 2;
+    static readonly defaultAuxiliaryTableHeight = 6;
+
+    static getAuxiliaryTablePosition(index: number, tableHeight: number): { row: number; column: number } {
+      return {
+        row: this.auxiliaryTableStartRow +
+          Math.floor(index / this.auxiliaryTablesPerRow) * (tableHeight + this.auxiliaryTableVerticalGap),
+        column: this.auxiliaryTableStartColumn +
+          (index % this.auxiliaryTablesPerRow) * (this.auxiliaryTableWidth + this.auxiliaryTableGap),
+      };
+    }
+
+    static getAuxiliaryMinimumGamesPosition(index: number): { row: number; column: number } {
+      const tablePosition = this.getAuxiliaryTablePosition(index, this.defaultAuxiliaryTableHeight);
+
+      return {
+        row: tablePosition.row - 1,
+        column: tablePosition.column + 2,
+      };
+    }
+  }
+
   export class ScoresReportWriter {
     write(sheet: GoogleAppsScript.Spreadsheet.Sheet, report: ScoresSeasonReport): void {
       MafiaRating.Gateway.DebugLogger.info(
         `Writing score report sheet=${sheet.getName()} mainRows=${report.mainTable.length} auxTables=${report.sideTables.length}`,
       );
-      const tableWidth = 3;
       const tableHeight = report.sideTables.reduce(
         (height, table) => Math.max(height, table.rows.length),
         1,
       );
-      const tablesPerRow = 3;
-      const gap = 1;
-      const verticalGap = 2;
       const startRow = 2;
-      const sideTableStartRow = startRow + 2;
       const startColumn = 2;
-      const sideTableStartColumn = startColumn + report.mainTable[0].length + gap + 1;
 
       sheet
         .getRange(startRow, startColumn, report.mainTable.length, report.mainTable[0].length)
         .setValues(report.mainTable);
 
       report.sideTables.forEach((table, index) => {
-        const rowOffset = Math.floor(index / tablesPerRow) * (tableHeight + verticalGap);
-        const columnOffset = (index % tablesPerRow) * (tableWidth + gap);
+        const position = ScoresReportLayout.getAuxiliaryTablePosition(index, tableHeight);
 
         sheet
-          .getRange(sideTableStartRow + rowOffset, sideTableStartColumn + columnOffset, table.rows.length, tableWidth)
+          .getRange(
+            position.row,
+            position.column,
+            table.rows.length,
+            ScoresReportLayout.auxiliaryTableWidth,
+          )
           .setValues(table.rows);
       });
       MafiaRating.Gateway.DebugLogger.info(`Score report written sheet=${sheet.getName()}`);
     }
 
-    erase(sheet: GoogleAppsScript.Spreadsheet.Sheet): void {
+    erase(sheet: GoogleAppsScript.Spreadsheet.Sheet, report?: ScoresSeasonReport): void {
       const lastRow = Math.max(sheet.getLastRow(), 2);
       const mainStartRow = 2;
       const mainStartColumn = 2;
       const mainWidth = 6;
-      const sideStartRow = 4;
-      const sideTableWidth = 3;
-      const sideTableStartColumns = [10, 14, 18];
+      const sideStartRow = ScoresReportLayout.auxiliaryTableStartRow;
+      const sideTableWidth = ScoresReportLayout.auxiliaryTableWidth;
+      const sideTableStartColumns = Array.from(
+        { length: ScoresReportLayout.auxiliaryTablesPerRow },
+        (_, index) => ScoresReportLayout.getAuxiliaryTablePosition(index, 1).column,
+      );
+      const previousSideTableWidth = 3;
+      const previousSideTableStartColumns = [10, 14, 18];
 
       sheet
         .getRange(mainStartRow, mainStartColumn, lastRow - mainStartRow + 1, mainWidth)
@@ -367,9 +484,30 @@ namespace MafiaRating.Presentation {
         return;
       }
 
+      if (report && report.sideTables.length > 0) {
+        const tableHeight = report.sideTables.reduce(
+          (height, table) => Math.max(height, table.rows.length),
+          1,
+        );
+        report.sideTables.forEach((table, index) => {
+          const position = ScoresReportLayout.getAuxiliaryTablePosition(index, tableHeight);
+
+          sheet
+            .getRange(position.row, position.column, table.rows.length, sideTableWidth)
+            .clearContent();
+        });
+        MafiaRating.Gateway.DebugLogger.info(`Score tables erased sheet=${sheet.getName()}`);
+        return;
+      }
+
       sideTableStartColumns.forEach((column) => {
         sheet
           .getRange(sideStartRow, column, lastRow - sideStartRow + 1, sideTableWidth)
+          .clearContent();
+      });
+      previousSideTableStartColumns.forEach((column) => {
+        sheet
+          .getRange(sideStartRow, column, lastRow - sideStartRow + 1, previousSideTableWidth)
           .clearContent();
       });
       MafiaRating.Gateway.DebugLogger.info(`Score tables erased sheet=${sheet.getName()}`);

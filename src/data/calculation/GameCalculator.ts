@@ -262,21 +262,18 @@ namespace MafiaRating.Data {
 
       const healedTargets = game.nightActions
         .filter((action) => action.role === GameRole.Doctor)
-        .filter((doctorAction) =>
-          game.nightActions.some(
-            (action) =>
-              action.nightIndex === doctorAction.nightIndex &&
-              action.target === doctorAction.target &&
-              (action.role === GameRole.Mafia || action.role === GameRole.Killer),
-          ),
-        );
+        .filter((doctorAction) => this.isSuccessfulDoctorHeal(game, doctorAction))
+        .filter((doctorAction) => this.isDoctorPointTarget(game, doctorAction.target));
       const entry = result.entries.get(doctor.name);
 
       if (!entry) {
         throw new Error(`Calculation result entry for "${doctor.name}" was not found.`);
       }
 
-      entry.doctorSavePoints += healedTargets.length * this.config.doctorHealPoints;
+      entry.doctorSavePoints += healedTargets.reduce(
+        (points, action) => points + this.getDoctorHealPoints(game, action.target),
+        0,
+      );
     }
 
     private applyKillerTargetPoints(game: Game, result: GameCalculationResult): void {
@@ -369,6 +366,31 @@ namespace MafiaRating.Data {
           candidate.nightIndex === action.nightIndex &&
           candidate.target === action.target,
       );
+    }
+
+    private isSuccessfulDoctorHeal(game: Game, doctorAction: GameNightAction): boolean {
+      return game.nightActions.some(
+        (action) =>
+          action.nightIndex === doctorAction.nightIndex &&
+          action.target === doctorAction.target &&
+          (action.role === GameRole.Mafia || action.role === GameRole.Killer),
+      );
+    }
+
+    private isDoctorPointTarget(game: Game, seatIndex: number): boolean {
+      const player = game.players.find((candidate) => candidate.seatIndex === seatIndex);
+
+      return player
+        ? [GameRole.Civilian, GameRole.Doctor, GameRole.Sheriff].includes(player.role)
+        : false;
+    }
+
+    private getDoctorHealPoints(game: Game, seatIndex: number): number {
+      const player = game.players.find((candidate) => candidate.seatIndex === seatIndex);
+
+      return player && player.role === GameRole.Sheriff
+        ? this.config.doctorSheriffHealPoints
+        : this.config.doctorHealPoints;
     }
 
     private isImportantRoleSeatIndex(game: Game, seatIndex: number): boolean {

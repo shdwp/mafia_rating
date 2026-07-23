@@ -1,5 +1,9 @@
 namespace MafiaRating.Presentation {
   export class NicknameDuplicateResolver {
+    private static readonly defaultDistanceThreshold = 2;
+    private static readonly shortNicknameDistanceThreshold = 1;
+    private static readonly shortNicknameMaxLength = 3;
+
     getNicknameDuplicateInteractions(
       nicknames: string[],
       existingNicknames: string[],
@@ -43,7 +47,17 @@ namespace MafiaRating.Presentation {
         return false;
       }
 
-      return this.distance(normalizedExisting, normalizedNickname) <= 2;
+      return (
+        this.distance(normalizedExisting, normalizedNickname) <=
+        this.getDistanceThreshold(normalizedExisting, normalizedNickname)
+      );
+    }
+
+    private getDistanceThreshold(existingNickname: string, nickname: string): number {
+      return Math.min(existingNickname.length, nickname.length) <=
+        NicknameDuplicateResolver.shortNicknameMaxLength
+        ? NicknameDuplicateResolver.shortNicknameDistanceThreshold
+        : NicknameDuplicateResolver.defaultDistanceThreshold;
     }
 
     private normalizeNickname(value: string): string {
