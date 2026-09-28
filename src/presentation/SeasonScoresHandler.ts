@@ -56,7 +56,7 @@ namespace MafiaRating.Presentation {
     }
 
     private getMinimumGamesByAuxiliaryTableText(): string {
-      const defaultValue = "3, 3, 2, 3, 3, 3, 1";
+      const defaultValue = "8, 6, 4, 8, 8, 8, 8, 1";
       const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
       const minimumGames = Array.from(
         { length: ScoresReportLayout.auxiliaryTableCount },

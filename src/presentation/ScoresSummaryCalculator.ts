@@ -57,7 +57,7 @@ namespace MafiaRating.Presentation {
           this.createRankedTable(
             entries,
             minimumGames(3),
-            "% перемог",
+            "%перемог",
             (entry) => this.percentage(entry.wins, entry.games),
             undefined,
             auxiliaryTableLimit,
@@ -69,7 +69,7 @@ namespace MafiaRating.Presentation {
           this.createRankedTable(
             entries,
             minimumGames(4),
-            "% виголосувано",
+            "%виголосувано",
             (entry) => this.percentage(entry.votedOut, entry.games),
             (entry) => entry.votedOut > 0,
             auxiliaryTableLimit,
@@ -81,7 +81,7 @@ namespace MafiaRating.Presentation {
           this.createRankedTable(
             entries,
             minimumGames(5),
-            "% вбито",
+            "%вбито",
             (entry) => this.percentage(entry.killedByNight, entry.games),
             (entry) => entry.killedByNight > 0,
             auxiliaryTableLimit,
@@ -93,7 +93,7 @@ namespace MafiaRating.Presentation {
           this.createRankedTable(
             entries,
             minimumGames(6),
-            "% вбито в 1-шу ніч",
+            "%вбито 1ніч",
             (entry) => this.percentage(entry.killedInFirstNight, entry.nonMafiaGames),
             (entry) => entry.killedInFirstNight > 0,
             auxiliaryTableLimit,
@@ -306,6 +306,8 @@ namespace MafiaRating.Presentation {
         (entry) => entry.roleGames[role] || 0,
         false,
         auxiliaryTableIndex,
+        "С.бал / ігри",
+        (entry, games) => `${this.average(entry.roleNightActionPoints[role] || 0, games).toFixed(2)} / ${games}`,
       );
     }
 
@@ -320,6 +322,8 @@ namespace MafiaRating.Presentation {
       rankGames: (entry: ScoresSummaryEntry) => number = (entry) => entry.games,
       showFirstPlaceMedal = false,
       auxiliaryTableIndex = 0,
+      gamesColumnName = "Ігри",
+      formatGames: (entry: ScoresSummaryEntry, games: number) => string | number = (_entry, games) => games,
     ): ScoresRankedTable {
       const shouldInclude = include || (() => true);
       const rowsWithScores = Array.from(entries.entries())
@@ -328,6 +332,7 @@ namespace MafiaRating.Presentation {
           nickname,
           score: score(entry),
           games: rankGames(entry),
+          formattedGames: formatGames(entry, rankGames(entry)),
         }));
 
       rowsWithScores
@@ -353,12 +358,12 @@ namespace MafiaRating.Presentation {
 
       return {
         rows: [
-          ["№", "Нікнейм", "Ігри", scoreColumnName],
+          ["№", "Нікнейм", gamesColumnName, scoreColumnName],
           ...this.padRows(
             rows.map((row, index) => [
               index + 1,
               `${scoreMedals.get(row.score) || ""}${row.nickname}`,
-              row.games,
+              row.formattedGames,
               formatScore(row.score),
             ]),
             limit,
