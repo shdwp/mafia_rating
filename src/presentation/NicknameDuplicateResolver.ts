@@ -66,7 +66,7 @@ namespace MafiaRating.Presentation {
         .split("")
         .map((character) => this.transliterate(character))
         .join("")
-        .replace(/[\s_-]+/g, "");
+        .replace(/[^\p{L}]+/gu, "");
     }
 
     private transliterate(character: string): string {

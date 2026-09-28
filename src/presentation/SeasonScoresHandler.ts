@@ -5,7 +5,7 @@ namespace MafiaRating.Presentation {
       template.minimumGamesByAuxiliaryTable = this.getMinimumGamesByAuxiliaryTableText();
       const html = template.evaluate()
         .setWidth(420)
-        .setHeight(520);
+        .setHeight(680);
 
       SpreadsheetApp.getUi().showModalDialog(html, "Calculate season scores");
     }
@@ -15,10 +15,14 @@ namespace MafiaRating.Presentation {
       minimumGamesByAuxiliaryTableText: string,
       auxiliaryTableLimit: number,
       calculateAuxiliaryTables: boolean,
+      ratingByAuxiliaryTableText = "0,0",
     ): void {
       const minimumGamesByAuxiliaryTable = calculateAuxiliaryTables
         ? this.parseMinimumGamesByAuxiliaryTable(minimumGamesByAuxiliaryTableText)
         : [0];
+      const ratingByAuxiliaryTable = calculateAuxiliaryTables
+        ? ScoresRatingConfiguration.parse(ratingByAuxiliaryTableText)
+        : [{ k: 0, b: 0 }];
       this.validateAuxiliaryTableLimit(auxiliaryTableLimit);
       MafiaRating.Gateway.DebugLogger.info(
         `Season scores calculation auxMinGames=${minimumGamesByAuxiliaryTable.join(",")} auxLimit=${auxiliaryTableLimit} aux=${calculateAuxiliaryTables}`,
@@ -41,6 +45,8 @@ namespace MafiaRating.Presentation {
         auxiliaryTableLimit,
         calculateAuxiliaryTables,
         new MafiaRating.Gateway.NicknamesSheet().getSkippedNicknames(),
+        ratingByAuxiliaryTable,
+        true,
       );
 
       const reportWriter = new ScoresReportWriter();

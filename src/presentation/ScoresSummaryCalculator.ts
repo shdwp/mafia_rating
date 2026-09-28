@@ -6,6 +6,8 @@ namespace MafiaRating.Presentation {
       auxiliaryTableLimit: number,
       calculateAuxiliaryTables: boolean,
       skippedNicknames: string[] = [],
+      ratingByAuxiliaryTable: ScoresRatingParameters[] = [{ k: 0, b: 0 }],
+      includeDays = false,
     ): ScoresSeasonReport {
       const entries = new Map<string, ScoresSummaryEntry>();
 
@@ -17,8 +19,11 @@ namespace MafiaRating.Presentation {
       const minimumGames = (tableIndex: number) =>
         this.getMinimumGamesByAuxiliaryTable(minimumGamesByAuxiliaryTable, tableIndex);
 
+      const ratingParameters = (tableIndex: number) =>
+        ratingByAuxiliaryTable[Math.min(tableIndex, ratingByAuxiliaryTable.length - 1)];
+
       const report = {
-        mainTable: this.createMainTable(entries),
+        mainTable: this.createMainTable(entries, includeDays),
         sideTables: calculateAuxiliaryTables ? [
           this.createRankedTable(entries, minimumGames(0), "С.бал", (entry) =>
             this.average(entry.points, entry.games),
@@ -88,12 +93,12 @@ namespace MafiaRating.Presentation {
           this.createRankedTable(
             entries,
             minimumGames(6),
-            "% вгаданої мафії",
-            (entry) => this.averageGuessPointsPercentage(entry),
-            (entry) => entry.compensationPoints > 0,
+            "% вбито в 1-шу ніч",
+            (entry) => this.percentage(entry.killedInFirstNight, entry.nonMafiaGames),
+            (entry) => entry.killedInFirstNight > 0,
             auxiliaryTableLimit,
             undefined,
-            (entry) => entry.compensationPoints,
+            (entry) => entry.nonMafiaGames,
             false,
             7,
           ),
@@ -102,40 +107,45 @@ namespace MafiaRating.Presentation {
             minimumGames(7),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Don,
-            "С. нічний бал",
+            "Рейтинг",
             8,
+            ratingParameters(0),
           ),
           this.createRoleNightActionTable(
             entries,
             minimumGames(8),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Priest,
-            "С. нічний бал",
+            "Рейтинг",
             9,
+            ratingParameters(1),
           ),
           this.createRoleNightActionTable(
             entries,
             minimumGames(9),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Killer,
-            "С. нічний бал",
+            "Рейтинг",
             10,
+            ratingParameters(2),
           ),
           this.createRoleNightActionTable(
             entries,
             minimumGames(10),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Sheriff,
-            "С. нічний бал",
+            "Рейтинг",
             11,
+            ratingParameters(3),
           ),
           this.createRoleNightActionTable(
             entries,
             minimumGames(11),
             auxiliaryTableLimit,
             MafiaRating.Data.GameRole.Doctor,
-            "С. нічний бал",
+            "Рейтинг",
             12,
+            ratingParameters(4),
           ),
         ] : [],
       };
@@ -146,7 +156,10 @@ namespace MafiaRating.Presentation {
       return report;
     }
 
-    private createMainTable(entries: Map<string, ScoresSummaryEntry>): (string | number)[][] {
+    private createMainTable(
+      entries: Map<string, ScoresSummaryEntry>,
+      includeDays: boolean,
+    ): (string | number)[][] {
       const rows = Array.from(entries.entries())
         .sort((left, right) =>
           right[1].points - left[1].points ||
@@ -156,6 +169,7 @@ namespace MafiaRating.Presentation {
       const pointMedals = this.createMedalLookup(rows.map(([, entry]) => entry.points));
       const headers = [
         "Нікнейм",
+        ...(includeDays ? ["Дні"] : []),
         "Ігри",
         "Бали",
         "Перемоги",
@@ -164,6 +178,7 @@ namespace MafiaRating.Presentation {
       const values = rows.map(([nickname, entry], index) => {
         const row: (string | number)[] = [
           `${pointMedals.get(entry.points) || ""}${nickname}`,
+          ...(includeDays ? [entry.days] : []),
           entry.games,
           entry.points,
           entry.wins,
@@ -184,6 +199,8 @@ namespace MafiaRating.Presentation {
       values: unknown[][],
       skippedNicknames: string[],
     ): void {
+      const attendedNicknames = new Set<string>();
+
       values.slice(1).forEach((row) => {
         const nickname = this.readCell(row, 2);
 
@@ -193,10 +210,11 @@ namespace MafiaRating.Presentation {
 
         const entry = entries.get(nickname) || {
           games: 0,
+          days: 0,
+          nonMafiaGames: 0,
           wins: 0,
           points: 0,
-          compensationGuessPoints: 0,
-          compensationPoints: 0,
+          killedInFirstNight: 0,
           killedByNight: 0,
           votedOut: 0,
           roleGames: {},
@@ -207,15 +225,20 @@ namespace MafiaRating.Presentation {
         const points = this.readNumber(row, 6);
         const nightActionPoints = this.readNumber(row, 7);
         const compensationPoints = this.readNumber(row, 8);
-        const compensationGuessPoints = this.readNumber(row, 9);
         const death = this.readCell(row, 12);
         const hasGame = this.readCell(row, 6) !== "";
+        const hasNonMafiaGame = hasGame &&
+          !MafiaRating.Data.GameRoleHelpers.isMafia(role as MafiaRating.Data.GameRole);
 
         entry.games += hasGame ? 1 : 0;
+        if (hasGame && !attendedNicknames.has(nickname)) {
+          entry.days += 1;
+          attendedNicknames.add(nickname);
+        }
+        entry.nonMafiaGames += hasNonMafiaGame ? 1 : 0;
         entry.wins += this.readCell(row, 10).toLowerCase() === "true" ? 1 : 0;
         entry.points += points;
-        entry.compensationGuessPoints += compensationGuessPoints;
-        entry.compensationPoints += compensationPoints;
+        entry.killedInFirstNight += hasNonMafiaGame && compensationPoints > 0 ? 1 : 0;
         entry.killedByNight += ["Mafia", "Killer"].includes(death) ? 1 : 0;
         entry.votedOut += death === "Vote" ? 1 : 0;
 
@@ -263,12 +286,16 @@ namespace MafiaRating.Presentation {
       role: MafiaRating.Data.GameRole,
       scoreColumnName: string,
       auxiliaryTableIndex: number,
+      ratingParameters: ScoresRatingParameters,
     ): ScoresRankedTable {
       return this.createRankedTable(
         entries,
         0,
         scoreColumnName,
-        (entry) => this.average(entry.roleNightActionPoints[role] || 0, entry.roleGames[role] || 0),
+        (entry) => this.average(
+          (entry.roleNightActionPoints[role] || 0) + ratingParameters.k * ratingParameters.b,
+          (entry.roleGames[role] || 0) + ratingParameters.k,
+        ),
         (entry) => {
           const roleGames = entry.roleGames[role] || 0;
 
@@ -384,10 +411,6 @@ namespace MafiaRating.Presentation {
       return new Map([[Math.max(...scores), "\uD83E\uDD47"]]);
     }
 
-    private averageGuessPointsPercentage(entry: ScoresSummaryEntry): number {
-      return this.average(entry.compensationGuessPoints, entry.compensationPoints) / 2;
-    }
-
     private readNumber(row: unknown[], column: number): number {
       const value = this.readCell(row, column);
 
@@ -465,7 +488,11 @@ namespace MafiaRating.Presentation {
       const lastRow = Math.max(sheet.getLastRow(), 2);
       const mainStartRow = 2;
       const mainStartColumn = 2;
-      const mainWidth = 6;
+      const mainWidth = Math.max(
+        report ? report.mainTable[0].length : 6,
+        sheet.getRange(mainStartRow, mainStartColumn + 2).getDisplayValue() === "Дні" ||
+        sheet.getRange(mainStartRow, mainStartColumn + 6).getDisplayValue() === "Дні" ? 7 : 6,
+      );
       const sideStartRow = ScoresReportLayout.auxiliaryTableStartRow;
       const sideTableWidth = ScoresReportLayout.auxiliaryTableWidth;
       const sideTableStartColumns = Array.from(
@@ -514,6 +541,32 @@ namespace MafiaRating.Presentation {
     }
   }
 
+  export interface ScoresRatingParameters {
+    k: number;
+    b: number;
+  }
+
+  export class ScoresRatingConfiguration {
+    static parse(value: string): ScoresRatingParameters[] {
+      return value.split(";").map((item) => {
+        const values = item.split(",").map((part) => part.trim());
+        const k = Number(values[0]);
+        const b = Number(values[1]);
+
+        if (
+          values.length !== 2 ||
+          values.some((part) => part === "") ||
+          !Number.isFinite(k) || k < 0 ||
+          !Number.isFinite(b)
+        ) {
+          throw new Error("Auxiliary table ratings must be semicolon-separated k,b pairs: k must be a non-negative number and b a number.");
+        }
+
+        return { k, b };
+      });
+    }
+  }
+
   export interface ScoresSeasonReport {
     mainTable: (string | number)[][];
     sideTables: ScoresRankedTable[];
@@ -525,10 +578,11 @@ namespace MafiaRating.Presentation {
 
   interface ScoresSummaryEntry {
     games: number;
+    days: number;
+    nonMafiaGames: number;
     wins: number;
     points: number;
-    compensationGuessPoints: number;
-    compensationPoints: number;
+    killedInFirstNight: number;
     killedByNight: number;
     votedOut: number;
     roleGames: { [role: string]: number };

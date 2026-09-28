@@ -1,11 +1,11 @@
 function onOpen(): void {
   SpreadsheetApp.getUi()
     .createMenu("Mafia Rating")
-    .addItem("Import scores", "openMafiaRating")
-    .addItem("Sync manual input nicknames", "openMafiaRatingSyncNicknames")
-    .addItem("Calculate day scores", "openMafiaRatingDayScores")
-    .addItem("Calculate season scores", "openMafiaRatingSeasonScores")
-    .addItem("Erase score tables", "eraseMafiaRatingScoreTables")
+    .addItem("Import from organizer sheet", "openMafiaRating")
+    .addItem("Re-add nicknames from DATA sheets", "openMafiaRatingSyncNicknames")
+    .addItem("Write day scores sheet", "openMafiaRatingDayScores")
+    .addItem("Write season scores sheet", "openMafiaRatingSeasonScores")
+    .addItem("Clear scores on current sheet", "eraseMafiaRatingScoreTables")
     .addToUi();
 }
 
@@ -49,6 +49,7 @@ function calculateMafiaRatingDayScores(
   minimumGamesByAuxiliaryTable: string,
   auxiliaryTableLimit: number,
   calculateAuxiliaryTables: boolean,
+  ratingByAuxiliaryTable = "0,0",
 ): void {
   runWithMafiaRatingDebugLog("calculateMafiaRatingDayScores", () =>
     new MafiaRating.Presentation.ExtensionHandler().handleCalculateDayScores(
@@ -57,6 +58,7 @@ function calculateMafiaRatingDayScores(
       minimumGamesByAuxiliaryTable,
       auxiliaryTableLimit,
       calculateAuxiliaryTables,
+      ratingByAuxiliaryTable,
     ),
   );
 }
@@ -66,6 +68,7 @@ function calculateMafiaRatingSeasonScores(
   minimumGamesByAuxiliaryTable: string,
   auxiliaryTableLimit: number,
   calculateAuxiliaryTables: boolean,
+  ratingByAuxiliaryTable = "0,0",
 ): void {
   runWithMafiaRatingDebugLog("calculateMafiaRatingSeasonScores", () =>
     new MafiaRating.Presentation.ExtensionHandler().handleCalculateSeasonScores(
@@ -73,6 +76,7 @@ function calculateMafiaRatingSeasonScores(
       minimumGamesByAuxiliaryTable,
       auxiliaryTableLimit,
       calculateAuxiliaryTables,
+      ratingByAuxiliaryTable,
     ),
   );
 }

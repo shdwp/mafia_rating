@@ -36,6 +36,7 @@ namespace MafiaRating.Presentation {
       minimumGamesByAuxiliaryTable: string,
       auxiliaryTableLimit: number,
       calculateAuxiliaryTables: boolean,
+      ratingByAuxiliaryTable = "0,0",
     ): void {
       new DayScoresHandler().handleCalculate(
         spreadsheetUrl,
@@ -43,6 +44,7 @@ namespace MafiaRating.Presentation {
         minimumGamesByAuxiliaryTable,
         auxiliaryTableLimit,
         calculateAuxiliaryTables,
+        ratingByAuxiliaryTable,
       );
     }
 
@@ -55,12 +57,14 @@ namespace MafiaRating.Presentation {
       minimumGamesByAuxiliaryTable: string,
       auxiliaryTableLimit: number,
       calculateAuxiliaryTables: boolean,
+      ratingByAuxiliaryTable = "0,0",
     ): void {
       new SeasonScoresHandler().handleCalculate(
         spreadsheetUrl,
         minimumGamesByAuxiliaryTable,
         auxiliaryTableLimit,
         calculateAuxiliaryTables,
+        ratingByAuxiliaryTable,
       );
     }
 
