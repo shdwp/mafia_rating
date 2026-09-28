@@ -40,16 +40,30 @@ namespace MafiaRating.Presentation {
     }
 
     private areSimilarNicknames(existingNickname: string, nickname: string): boolean {
-      const normalizedExisting = this.normalizeNickname(existingNickname);
-      const normalizedNickname = this.normalizeNickname(nickname);
+      const normalizedExisting = this.normalizeOriginalNickname(existingNickname);
+      const normalizedNickname = this.normalizeOriginalNickname(nickname);
 
       if (!normalizedExisting || !normalizedNickname) {
         return false;
       }
 
+      const transliteratedExisting = this.transliterateNickname(normalizedExisting);
+      const transliteratedNickname = this.transliterateNickname(normalizedNickname);
+
       return (
-        this.distance(normalizedExisting, normalizedNickname) <=
-        this.getDistanceThreshold(normalizedExisting, normalizedNickname)
+        this.areSimilarRepresentations(normalizedExisting, normalizedNickname) ||
+        this.areSimilarRepresentations(transliteratedExisting, transliteratedNickname)
+      );
+    }
+
+    private areSimilarRepresentations(existingNickname: string, nickname: string): boolean {
+      if (!existingNickname || !nickname) {
+        return false;
+      }
+
+      return (
+        this.distance(existingNickname, nickname) <=
+        this.getDistanceThreshold(existingNickname, nickname)
       );
     }
 
@@ -60,13 +74,15 @@ namespace MafiaRating.Presentation {
         : NicknameDuplicateResolver.defaultDistanceThreshold;
     }
 
-    private normalizeNickname(value: string): string {
+    private normalizeOriginalNickname(value: string): string {
+      return value.toLowerCase().replace(/[^\p{L}]+/gu, "");
+    }
+
+    private transliterateNickname(value: string): string {
       return value
-        .toLowerCase()
         .split("")
         .map((character) => this.transliterate(character))
-        .join("")
-        .replace(/[^\p{L}]+/gu, "");
+        .join("");
     }
 
     private transliterate(character: string): string {
