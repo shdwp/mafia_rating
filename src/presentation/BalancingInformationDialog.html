@@ -1,0 +1,119 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <style>
+      body {
+        box-sizing: border-box;
+        color: #1f2937;
+        font: 14px Arial, sans-serif;
+        margin: 0;
+        padding: 20px;
+      }
+      label { display: block; font-weight: 600; margin-bottom: 6px; }
+      textarea {
+        border: 1px solid #cbd5e1;
+        border-radius: 4px;
+        box-sizing: border-box;
+        font: inherit;
+        padding: 8px;
+        resize: vertical;
+        width: 100%;
+      }
+      .multipliers { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+      .multipliers input { box-sizing: border-box; font: inherit; padding: 7px; width: 100%; }
+      .hint { color: #475569; font-size: 12px; line-height: 1.4; }
+      button {
+        background: #2563eb;
+        border: 0;
+        border-radius: 4px;
+        color: white;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+        padding: 10px 12px;
+        width: 100%;
+      }
+      button:disabled { background: #94a3b8; cursor: default; }
+      #error { color: #b91c1c; margin-top: 10px; }
+      #status { margin-top: 10px; }
+    </style>
+  </head>
+  <body>
+    <form id="balancing-information-form">
+      <label for="spreadsheet-urls">Google Sheets URLs</label>
+      <textarea id="spreadsheet-urls" rows="6" required aria-describedby="urls-hint"></textarea>
+      <p id="urls-hint" class="hint">Enter one URL per line. All DATA sheets from each spreadsheet will be loaded.</p>
+      <p class="hint">Win and bonus multipliers. Mafia/Killer draw points use each faction's win multiplier.</p>
+      <div class="multipliers">
+        <label>Civilian win ×<input name="civilianWin" type="number" min="0" step="any" value="1" required></label>
+        <label>Mafia win ×<input name="mafiaWin" type="number" min="0" step="any" value="1" required></label>
+        <label>Mafia survival bonus ×<input name="mafiaSurvival" type="number" min="0" step="any" value="1" required></label>
+        <label>Killer win ×<input name="killerWin" type="number" min="0" step="any" value="1" required></label>
+      </div>
+      <p class="hint">Night action multipliers by role</p>
+      <div class="multipliers">
+        <label>Civilian night ×<input name="civilianNight" type="number" min="0" step="any" value="1" required></label>
+        <label>Sheriff night ×<input name="sheriffNight" type="number" min="0" step="any" value="1" required></label>
+        <label>Doctor night ×<input name="doctorNight" type="number" min="0" step="any" value="1" required></label>
+        <label>Mafia night ×<input name="mafiaNight" type="number" min="0" step="any" value="1" required></label>
+        <label>Don night ×<input name="donNight" type="number" min="0" step="any" value="1" required></label>
+        <label>Priest night ×<input name="priestNight" type="number" min="0" step="any" value="1" required></label>
+        <label>Killer night ×<input name="killerNight" type="number" min="0" step="any" value="1" required></label>
+      </div>
+      <p class="hint">Compensation multipliers</p>
+      <div class="multipliers">
+        <label>Comp Pts ×<input name="compensation" type="number" min="0" step="any" value="1" required></label>
+        <label>Comp Guess Pts ×<input name="guesses" type="number" min="0" step="any" value="1" required></label>
+        <label>Points cap<input name="pointsCap" type="number" min="0" step="any" value="7" required></label>
+      </div>
+      <p class="hint">Each run writes a report, plots, and player-by-day sheet.</p>
+      <button id="load-button" type="submit">Write balancing information</button>
+      <div id="error" role="alert"></div>
+      <div id="status" role="status"></div>
+    </form>
+    <script>
+      const form = document.getElementById("balancing-information-form");
+      const urls = document.getElementById("spreadsheet-urls");
+      const button = document.getElementById("load-button");
+      const error = document.getElementById("error");
+      const status = document.getElementById("status");
+      const multiplierInputs = Array.from(form.querySelectorAll(".multipliers input"));
+      const fields = [urls, ...multiplierInputs, button];
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        error.textContent = "";
+        status.textContent = "Loading datasets and writing report and plots…";
+        fields.forEach((field) => { field.disabled = true; });
+
+        google.script.run
+          .withSuccessHandler((result) => {
+            status.textContent = `Wrote ${result.games} games. ${result.issues} data quality issues listed in the report. `;
+            [
+              { url: result.sheetUrl, label: "Open report" },
+              { url: result.plotsSheetUrl, label: "Open plots" },
+              { url: result.playersSheetUrl, label: "Open player days" },
+            ].forEach((item, index) => {
+              if (!item.url) return;
+              if (index) status.appendChild(document.createTextNode(" · "));
+              const link = document.createElement("a");
+              link.href = item.url;
+              link.target = "_blank";
+              link.rel = "noopener";
+              link.textContent = item.label;
+              status.appendChild(link);
+            });
+            fields.forEach((field) => { field.disabled = false; });
+          })
+          .withFailureHandler((failure) => {
+            status.textContent = "";
+            error.textContent = failure.message || "Could not write balancing information.";
+            fields.forEach((field) => { field.disabled = false; });
+          })
+          .loadMafiaRatingBalancingInformation(urls.value, Object.fromEntries(
+            multiplierInputs.map((input) => [input.name, Number(input.value)])));
+      });
+    </script>
+  </body>
+</html>

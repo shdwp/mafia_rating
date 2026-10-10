@@ -5,7 +5,7 @@ function onOpen(): void {
     .addItem("Re-add nicknames from DATA sheets", "openMafiaRatingSyncNicknames")
     .addItem("Write day scores sheet", "openMafiaRatingDayScores")
     .addItem("Write season scores sheet", "openMafiaRatingSeasonScores")
-    .addItem("Clear scores on current sheet", "eraseMafiaRatingScoreTables")
+    .addItem("Write balancing information", "openMafiaRatingBalancingInformation")
     .addToUi();
 }
 
@@ -21,14 +21,21 @@ function openMafiaRatingSeasonScores(): void {
   new MafiaRating.Presentation.ExtensionHandler().handleOpenSeasonScores();
 }
 
-function openMafiaRatingSyncNicknames(): void {
-  new MafiaRating.Presentation.ExtensionHandler().handleOpenSyncNicknames();
+function openMafiaRatingBalancingInformation(): void {
+  new MafiaRating.Presentation.ExtensionHandler().handleOpenBalancingInformation();
 }
 
-function eraseMafiaRatingScoreTables(): void {
-  runWithMafiaRatingDebugLog("eraseMafiaRatingScoreTables", () =>
-    new MafiaRating.Presentation.ExtensionHandler().handleEraseScoreTables(),
+function loadMafiaRatingBalancingInformation(
+  spreadsheetUrls: string,
+  multipliers: MafiaRating.Presentation.BalancingMultipliers,
+): MafiaRating.Presentation.BalancingWriteResult {
+  return runWithMafiaRatingDebugLog("loadMafiaRatingBalancingInformation", () =>
+    new MafiaRating.Presentation.ExtensionHandler().handleLoadBalancingInformation(spreadsheetUrls, multipliers),
   );
+}
+
+function openMafiaRatingSyncNicknames(): void {
+  new MafiaRating.Presentation.ExtensionHandler().handleOpenSyncNicknames();
 }
 
 function getMafiaRatingImportSheetNames(spreadsheetUrl: string): string[] {

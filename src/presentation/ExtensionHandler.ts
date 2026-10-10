@@ -52,6 +52,14 @@ namespace MafiaRating.Presentation {
       new SeasonScoresHandler().handleOpen();
     }
 
+    handleOpenBalancingInformation(): void {
+      new BalancingInformationHandler().handleOpen();
+    }
+
+    handleLoadBalancingInformation(spreadsheetUrls: string, multipliers: BalancingMultipliers): BalancingWriteResult {
+      return new BalancingInformationHandler().handleLoad(spreadsheetUrls, multipliers);
+    }
+
     handleCalculateSeasonScores(
       spreadsheetUrl: string,
       minimumGamesByAuxiliaryTable: string,
@@ -66,10 +74,6 @@ namespace MafiaRating.Presentation {
         calculateAuxiliaryTables,
         ratingByAuxiliaryTable,
       );
-    }
-
-    handleEraseScoreTables(): void {
-      new ScoresReportWriter().erase(SpreadsheetApp.getActiveSpreadsheet().getActiveSheet());
     }
 
     handleRun(request: InvocationRequest): MafiaRating.Data.ImportInteraction[] {

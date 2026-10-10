@@ -489,12 +489,12 @@ namespace MafiaRating.Presentation {
       MafiaRating.Gateway.DebugLogger.info(`Score report written sheet=${sheet.getName()}`);
     }
 
-    erase(sheet: GoogleAppsScript.Spreadsheet.Sheet, report?: ScoresSeasonReport): void {
+    erase(sheet: GoogleAppsScript.Spreadsheet.Sheet, report: ScoresSeasonReport): void {
       const lastRow = Math.max(sheet.getLastRow(), 2);
       const mainStartRow = 2;
       const mainStartColumn = 2;
       const mainWidth = Math.max(
-        report ? report.mainTable[0].length : 6,
+        report.mainTable[0].length,
         sheet.getRange(mainStartRow, mainStartColumn + 2).getDisplayValue() === "Дні" ||
         sheet.getRange(mainStartRow, mainStartColumn + 6).getDisplayValue() === "Дні" ? 7 : 6,
       );
@@ -516,7 +516,7 @@ namespace MafiaRating.Presentation {
         return;
       }
 
-      if (report && report.sideTables.length > 0) {
+      if (report.sideTables.length > 0) {
         const tableHeight = report.sideTables.reduce(
           (height, table) => Math.max(height, table.rows.length),
           1,
