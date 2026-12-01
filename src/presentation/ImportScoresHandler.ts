@@ -119,7 +119,10 @@ namespace MafiaRating.Presentation {
     private capitalizeNickname(nickname: string): string {
       const trimmed = nickname.trim();
 
-      return trimmed === "" ? "" : trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
+      return trimmed
+        .split(" ")
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
     }
 
     private getNicknameDuplicateInteractions(

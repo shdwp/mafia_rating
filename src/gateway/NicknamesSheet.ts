@@ -31,8 +31,67 @@ namespace MafiaRating.Gateway {
         .filter((nickname, index, nicknames) => nicknames.indexOf(nickname) === index);
     }
 
-    getSkippedNicknames(): string[] {
-      const sheet = this.getSheet();
+    renamePlayer(nickname: string, targetNickname: string, confirmed: boolean): boolean {
+      nickname = nickname.trim();
+      targetNickname = targetNickname.trim();
+
+      if (!nickname || !targetNickname) {
+        throw new Error("Both nicknames are required.");
+      }
+
+      const nicknames = this.getNicknames();
+
+      if (!nicknames.includes(nickname)) {
+        throw new Error(`Nickname "${nickname}" was not found in NICKNAMES.`);
+      }
+
+      if (nickname === targetNickname) {
+        return true;
+      }
+
+      const targetExists = nicknames.includes(targetNickname);
+
+      if (targetExists && !confirmed) {
+        return false;
+      }
+
+      const nicknameSheet = this.getSheet()!;
+      const dataSheets = SpreadsheetApp.getActiveSpreadsheet()
+        .getSheets()
+        .filter((sheet) => sheet.getName().indexOf("DATA") === 0);
+
+      [...dataSheets, nicknameSheet].forEach((sheet) => {
+        const lastRow = sheet.getLastRow();
+
+        if (lastRow < NicknamesSheet.startRow) {
+          return;
+        }
+
+        const matchingRows = sheet
+          .getRange(NicknamesSheet.startRow, NicknamesSheet.nicknameColumn, lastRow - 1, 1)
+          .getValues()
+          .map((row, index) => ({ nickname: this.readCell(row, 0), row: index + NicknamesSheet.startRow }))
+          .filter((entry) => entry.nickname === nickname)
+          .map((entry) => entry.row);
+
+        if (matchingRows.length === 0) {
+          return;
+        }
+
+        if (sheet === nicknameSheet && targetExists) {
+          matchingRows.reverse().forEach((row) => sheet.deleteRow(row));
+        } else {
+          sheet.getRangeList(matchingRows.map((row) => `B${row}`)).setValue(targetNickname);
+        }
+      });
+
+      return true;
+    }
+
+    getSkippedNicknames(
+      spreadsheet: GoogleAppsScript.Spreadsheet.Spreadsheet = SpreadsheetApp.getActiveSpreadsheet(),
+    ): string[] {
+      const sheet = spreadsheet.getSheetByName(NicknamesSheet.sheetName);
 
       if (!sheet) {
         return [];
@@ -52,7 +111,7 @@ namespace MafiaRating.Gateway {
           2,
         )
         .getValues()
-        .filter((row) => this.readCell(row, 0) !== "" && this.readCell(row, 1).toUpperCase() === "SKIP")
+        .filter((row) => this.readCell(row, 0) !== "" && this.readCell(row, 1) !== "")
         .map((row) => this.readCell(row, 0));
     }
 

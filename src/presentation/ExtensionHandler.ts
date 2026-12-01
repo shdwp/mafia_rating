@@ -18,6 +18,14 @@ namespace MafiaRating.Presentation {
       new SyncNicknamesHandler().handleOpen();
     }
 
+    handleOpenRenamePlayer(): void {
+      new RenamePlayerHandler().handleOpen();
+    }
+
+    handleRenamePlayer(nickname: string, targetNickname: string, confirmed: boolean): boolean {
+      return new RenamePlayerHandler().handleRun(nickname, targetNickname, confirmed);
+    }
+
     getImportSheetNames(spreadsheetUrl: string): string[] {
       return new ImportScoresHandler().getSheetNames(spreadsheetUrl);
     }

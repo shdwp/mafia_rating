@@ -44,7 +44,7 @@ namespace MafiaRating.Presentation {
         minimumGamesByAuxiliaryTable,
         auxiliaryTableLimit,
         calculateAuxiliaryTables,
-        new MafiaRating.Gateway.NicknamesSheet().getSkippedNicknames(),
+        new MafiaRating.Gateway.NicknamesSheet().getSkippedNicknames(sourceSpreadsheet),
         ratingByAuxiliaryTable,
         true,
       );

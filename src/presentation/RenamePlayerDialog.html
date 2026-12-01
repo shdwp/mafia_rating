@@ -1,0 +1,99 @@
+<!doctype html>
+<html>
+  <head>
+    <base target="_top">
+    <?!= include("presentation/ImportDialogStyles") ?>
+  </head>
+  <body>
+    <form id="rename-form">
+      <div class="field">
+        <label for="nickname">Player nickname</label>
+        <input id="nickname" list="nicknames" autocomplete="off" required disabled>
+        <datalist id="nicknames"></datalist>
+      </div>
+      <div class="field">
+        <label for="target-nickname">New nickname</label>
+        <input id="target-nickname" autocomplete="off" required disabled>
+      </div>
+      <button id="submit" type="submit" disabled>Ok</button>
+    </form>
+    <div id="error" class="error" role="alert"></div>
+
+    <script>
+      const form = document.getElementById("rename-form");
+      const nicknameInput = document.getElementById("nickname");
+      const targetInput = document.getElementById("target-nickname");
+      const submitButton = document.getElementById("submit");
+      const errorElement = document.getElementById("error");
+      let nicknames = [];
+
+      function setBusy(busy) {
+        nicknameInput.disabled = busy;
+        targetInput.disabled = busy;
+        submitButton.disabled = busy;
+      }
+
+      function showError(error) {
+        errorElement.textContent = error.message || String(error);
+        setBusy(false);
+      }
+
+      function renamePlayer(nickname, targetNickname, confirmed) {
+        google.script.run
+          .withSuccessHandler(function (renamed) {
+            if (renamed) {
+              google.script.host.close();
+              return;
+            }
+
+            if (window.confirm(
+              'Nickname "' + targetNickname + '" already exists in NICKNAMES. ' +
+              'Rename all occurrences of "' + nickname + '" to this nickname and merge the players?'
+            )) {
+              renamePlayer(nickname, targetNickname, true);
+            } else {
+              setBusy(false);
+            }
+          })
+          .withFailureHandler(showError)
+          .renameMafiaRatingPlayer(nickname, targetNickname, confirmed);
+      }
+
+      form.addEventListener("submit", function (event) {
+        event.preventDefault();
+        errorElement.textContent = "";
+        const nickname = nicknameInput.value.trim();
+        const targetNickname = targetInput.value.trim();
+
+        if (!nicknames.includes(nickname)) {
+          showError(new Error("Choose a player nickname from NICKNAMES."));
+          return;
+        }
+
+        if (!targetNickname) {
+          showError(new Error("Enter a new nickname."));
+          return;
+        }
+
+        setBusy(true);
+        renamePlayer(nickname, targetNickname, false);
+      });
+
+      google.script.run
+        .withSuccessHandler(function (values) {
+          nicknames = values;
+          const list = document.getElementById("nicknames");
+          values.forEach(function (nickname) {
+            const option = document.createElement("option");
+            option.value = nickname;
+            list.appendChild(option);
+          });
+          setBusy(false);
+        })
+        .withFailureHandler(function (error) {
+          errorElement.textContent = error.message || String(error);
+        })
+        .getMafiaRatingPlayerNicknames();
+    </script>
+  </body>
+</html>

@@ -3,9 +3,10 @@ function onOpen(): void {
     .createMenu("Mafia Rating")
     .addItem("Import from organizer sheet", "openMafiaRating")
     .addItem("Re-add nicknames from DATA sheets", "openMafiaRatingSyncNicknames")
+    .addItem("Rename player", "openMafiaRatingRenamePlayer")
     .addItem("Write day scores sheet", "openMafiaRatingDayScores")
     .addItem("Write season scores sheet", "openMafiaRatingSeasonScores")
-    .addItem("Write balancing information", "openMafiaRatingBalancingInformation")
+    .addItem("Output balancing sheet", "openMafiaRatingBalancingInformation")
     .addToUi();
 }
 
@@ -36,6 +37,22 @@ function loadMafiaRatingBalancingInformation(
 
 function openMafiaRatingSyncNicknames(): void {
   new MafiaRating.Presentation.ExtensionHandler().handleOpenSyncNicknames();
+}
+
+function openMafiaRatingRenamePlayer(): void {
+  new MafiaRating.Presentation.ExtensionHandler().handleOpenRenamePlayer();
+}
+
+function getMafiaRatingPlayerNicknames(): string[] {
+  return new MafiaRating.Gateway.NicknamesSheet().getNicknames();
+}
+
+function renameMafiaRatingPlayer(
+  nickname: string,
+  targetNickname: string,
+  confirmed = false,
+): boolean {
+  return new MafiaRating.Presentation.ExtensionHandler().handleRenamePlayer(nickname, targetNickname, confirmed);
 }
 
 function getMafiaRatingImportSheetNames(spreadsheetUrl: string): string[] {
